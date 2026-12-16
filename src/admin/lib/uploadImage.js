@@ -1,10 +1,11 @@
-import imageCompression from 'browser-image-compression';
+import { compressImage } from './compressImage.js';
 import { supabase } from '../../lib/supabase.js';
 import { IMAGE_MESSAGES, isHeic, isImageFile, tooBig } from './imageFile.js';
 
 /* Client-side image pipeline (build plan §5.9). Owners upload big phone photos;
    we compress/resize BEFORE upload to protect performance and the 1GB Storage
-   cap. Strips EXIF, prefers WebP, enforces a friendly max size. */
+   cap. Strips EXIF, prefers WebP (see compressImage.js for browsers that
+   can't write it), enforces a friendly max size. */
 
 const SAFE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -37,17 +38,10 @@ export async function uploadImage(file, { preset = 'card', folder = 'uploads' } 
   if (!isImageFile(file)) throw new Error(IMAGE_MESSAGES.notImage);
   if (tooBig(file)) throw new Error(IMAGE_MESSAGES.tooBig(file));
 
-  const opts = {
-    ...(PRESETS[preset] || PRESETS.card),
-    useWebWorker: true,
-    fileType: 'image/webp',
-    initialQuality: 0.82,
-  };
-
   const before = file.size;
   let compressed;
   try {
-    compressed = await imageCompression(file, opts);
+    compressed = await compressImage(file, PRESETS[preset] || PRESETS.card);
   } catch {
     // The browser couldn't decode it. A JPEG/PNG can still go up as-is (just
     // bigger); anything else — usually an iPhone HEIC on a non-Safari browser —
@@ -56,7 +50,8 @@ export async function uploadImage(file, { preset = 'card', folder = 'uploads' } 
     compressed = file;
   }
 
-  const type = compressed === file ? file.type : 'image/webp';
+  // what the browser really wrote: WebP where it can, else JPEG or PNG
+  const type = EXT[compressed.type] ? compressed.type : file.type || 'image/webp';
   const safeName = (file.name || 'image').replace(/\.[^.]+$/, '').replace(/[^a-z0-9-_]+/gi, '-').toLowerCase();
   const path = `${folder}/${Date.now()}-${safeName}.${EXT[type] || 'webp'}`;
 
