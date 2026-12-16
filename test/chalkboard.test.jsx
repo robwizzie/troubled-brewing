@@ -255,6 +255,27 @@ describe("admin: Today's chalkboard", () => {
     expect(screen.getByRole('status').textContent).toMatch(/not showing — the drawn menu board is up/i);
   });
 
+  it('never shows the preview <img> with an empty src (Safari calls that a broken photo)', async () => {
+    const srcs = [];
+    const realCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, 'createElement').mockImplementation((tag, ...rest) => {
+      const el = realCreate(tag, ...rest);
+      if (String(tag).toLowerCase() === 'img') {
+        const set = el.setAttribute.bind(el);
+        el.setAttribute = (name, value) => { if (name === 'src') srcs.push(value); set(name, value); };
+      }
+      return el;
+    });
+    try {
+      renderAdmin();
+      fireEvent.change(await camera(), { target: { files: [photo()] } });
+      await waitFor(() => expect(document.querySelector('.chalkprev__chalk img')?.getAttribute('src')).toBe('blob:preview'));
+      expect(srcs).not.toContain('');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('happy path: photo → homepage preview → "Put it on the website" publishes exactly once', async () => {
     stored = { enabled: true, url: 'https://cdn.test/media/chalkboard/0-old.webp', path: 'chalkboard/0-old.webp', caption: '', updated_at: iso(4 * DAY), max_age_days: 3 };
     renderAdmin();

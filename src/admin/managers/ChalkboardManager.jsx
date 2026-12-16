@@ -108,13 +108,18 @@ function HomepageBoard({ url, caption, when, drawn, cutout, onError, onSize, onC
       ) : (
         <aside className={`pch__board pch__board--photo${cutout ? ' pch__board--cutout' : ''} is-ready`}>
           <div className="pch__chalk chalkprev__chalk">
-            <img
-              className={loadedUrl === url ? 'is-loaded' : undefined}
-              src={url}
-              alt={caption ? `Preview: ${caption}` : 'Preview of the chalkboard photo on the homepage'}
-              onLoad={onLoad}
-              onError={onError}
-            />
+            {/* No <img> until there's a real address: the local preview's URL
+                arrives one render after the photo is picked, and Safari reports
+                an <img src=""> as a broken photo ("We couldn't open that photo"). */}
+            {url && (
+              <img
+                className={loadedUrl === url ? 'is-loaded' : undefined}
+                src={url}
+                alt={caption ? `Preview: ${caption}` : 'Preview of the chalkboard photo on the homepage'}
+                onLoad={onLoad}
+                onError={onError}
+              />
+            )}
             <span className="pch__chalk-zoom" aria-hidden="true">Tap to read</span>
           </div>
           <div className="pch__chalk-meta">
